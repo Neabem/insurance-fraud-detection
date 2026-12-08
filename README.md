@@ -1,15 +1,15 @@
 # 🛡️ Health Insurance Fraud Detection Pipeline & Live Inference Engine
 
-An end-to-end Machine Learning classification system designed to identify fraudulent policyholders from relational health insurance databases (`insurance_fraud.db`).
+Classification pipeline and Streamlit dashboard (`insurance_app.py`) for flagging likely fraudulent policyholders in `insurance_fraud.db`.
 
-This repository demonstrates a production-grade machine learning workflow:
-1. **Relational Data Extraction:** Aggregating 4 normalized database tables using SQL Common Table Expressions (`WITH`) and Window Functions (`OVER (PARTITION BY)`).
-2. **Correlation & Signal Forensics:** Auditing the linear feature space to diagnose feature deficiency and signal-to-noise limits ($|r| < 0.06$).
-3. **Leak-Free Preprocessing:** Building a specialized 6-branch Scikit-Learn `ColumnTransformer` (handling financial outliers via `RobustScaler`, categorical encoding, and informative missingness).
-4. **Model Tuning & Convergence Diagnostics:** Cross-validating an `XGBClassifier` via `RandomizedSearchCV` and diagnosing underfitting/high bias using learning curves.
-5. **Threshold Calibration:** Overcoming the 0% Recall trap at default 0.50 cutoffs by tuning the decision threshold down to 0.30 based on asymmetric error costs.
-6. **Artifact Serialization & Parity Audit:** Packaging the entire pipeline into an atomic `joblib` bundle and verifying exact mathematical parity down to $10^{-6}$.
-7. **Production Web Application:** Deploying a real-time reactive Streamlit application (`insurance_app.py`) with 15 dynamic telemetry controls and instant triage badges.
+What this repository includes:
+1. **Relational Data Extraction:** Joining 4 SQLite tables with SQL Common Table Expressions (`WITH`) and Window Functions (`OVER (PARTITION BY)`).
+2. **Correlation & Signal Audit:** Checking the linear correlation matrix to diagnose weak static signal ($|r| < 0.06$).
+3. **Leak-Free Preprocessing:** A 6-branch Scikit-Learn `ColumnTransformer` handling financial outliers with `RobustScaler`, categorical encoding, and explicit `'Unknown'` missingness.
+4. **Tuning & Learning Curves:** Cross-validating `XGBClassifier` via `RandomizedSearchCV` and diagnosing high bias with learning curves.
+5. **Threshold Calibration:** Fixing the 0% Recall trap at `0.50` by lowering the operating cutoff to `0.30` for asymmetric error costs.
+6. **Serialization & Parity Check:** Packaging the preprocessor, estimator, and cutoff into `joblib` and checking numeric parity down to $10^{-6}$.
+7. **Streamlit App:** Reactive UI (`insurance_app.py`) with 15 input controls and instant triage flags.
 
 ---
 
@@ -23,7 +23,7 @@ This repository demonstrates a production-grade machine learning workflow:
 
 ---
 
-## 📊 End-to-End System Architecture
+## 📊 System Architecture
 
 ```text
 [ insurance_fraud.db ] (4 Relational Tables: policyholders, agents, claims, fraud_labels)
@@ -65,8 +65,8 @@ To resolve the 1-to-many relationship between policyholders and their multiple c
 
 ---
 
-### 2. Correlation Forensics: The Feature Deficiency Diagnosis
-Auditing Pearson correlation across all numerical features against `is_fraudulent` revealed that every feature had $|r| < 0.06$:
+### 2. Correlation Audit: Diagnosing Weak Linear Signal
+Checking Pearson correlation across all numerical columns against `is_fraudulent` showed every variable had $|r| < 0.06$:
 * `total_claim_amount`: -0.0616
 * `avg_claim_amount`: -0.0574
 * `age`: -0.0464
@@ -75,7 +75,7 @@ Auditing Pearson correlation across all numerical features against `is_fraudulen
 * `total_claims`: +0.0176
 * `years_experience`: +0.0485
 
-**Technical Finding:** High-level demographic features and static claim totals in this schema lack linear and monotonic predictive separation. Any model trained on these variables operates under severe feature starvation, making probability threshold calibration mandatory.
+**Technical Finding:** Static demographics and raw claim totals in this schema lack linear separation on their own, so probability threshold calibration is required to pull any signal out of the scores.
 
 ---
 
@@ -93,7 +93,7 @@ Different data modalities require tailored statistical treatments:
 ### 4. Overcoming the Accuracy Trap via Threshold Calibration
 In imbalanced classification (15% fraud rate), evaluating at the default `0.50` probability cutoff produced the classic **Accuracy Trap**:
 * **At 0.50 Cutoff:** Confusion Matrix = `[102 TN, 0 FP, 18 FN, 0 TP]`. The model achieved 85.0% accuracy but **0.0% Recall**, failing to detect a single fraudulent case!
-* **At Calibrated 0.30 Cutoff:** Calibrating the operating threshold down to `0.30` unlocked fraud detection capability while maintaining controlled false alarm rates.
+* **At Calibrated 0.30 Cutoff:** Lowering the operating threshold to `0.30` catches actual fraud alerts instead of predicting all zeros, while keeping false alarms bounded.
 
 ---
 
@@ -131,7 +131,7 @@ streamlit run insurance_app.py
 | :--- | :--- | :--- |
 | **Data Extraction** | Multi-table SQLite CTEs & Window Functions | 4 tables consolidated into an un-leaked 600-row policyholder matrix. |
 | **Signal Audit** | Pearson Correlation Matrix & Masked Heatmap | Identified severe feature deficiency ($|r| < 0.06$). |
-| **Preprocessing** | 6-Branch Scikit-Learn `ColumnTransformer` | Robust outlier handling, ordinal ranking, and leak-free encoding. |
+| **Preprocessing** | 6-Branch Scikit-Learn `ColumnTransformer` | Outlier-resistant `RobustScaler`, ordinal ranking, and leak-free encoding. |
 | **Model Tuning** | 5-Fold Stratified `RandomizedSearchCV` | Optimized `XGBClassifier` depth, capacity, and learning rate. |
 | **Convergence** | Cross-Validated Learning Curves | Confirmed high bias / underfitting; identified need for behavioral telemetry. |
 | **Threshold Tuning** | Cutoff shifted from 0.50 to 0.30 | Eliminated 0% recall trap, enabling automated triage. |
